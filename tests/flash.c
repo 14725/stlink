@@ -87,6 +87,7 @@ static bool execute_test(const struct Test * test) {
         ret &= (opts.log_level == test->opts.log_level);
         ret &= (opts.freq == test->opts.freq);
         ret &= (opts.format == test->opts.format);
+        ret &= (opts.connect == test->opts.connect);
     }
 
     printf("[%s] (%d) %s\n", ret ? "OK" : "ERROR", res, test->cmd_line);
@@ -108,6 +109,7 @@ static struct Test tests[] = {
     },
     { "--debug --mass-erase --reset write test.bin 0x80000000", 0,
       { .cmd = FLASH_CMD_WRITE,
+        .connect = CONNECT_SOFT_RESET_AND_HALT,
         .serial = { 0 },
         .filename = "test.bin",
         .addr = 0x80000000,
@@ -120,6 +122,7 @@ static struct Test tests[] = {
     },
     { "--debug --freq 5k --reset write test.bin 0x80000000", 0,
       { .cmd = FLASH_CMD_WRITE,
+        .connect = CONNECT_SOFT_RESET_AND_HALT,
         .serial = { 0 },
         .filename = "test.bin",
         .addr = 0x80000000,
@@ -131,6 +134,7 @@ static struct Test tests[] = {
     },
     { "--debug --freq 15k --reset write test.bin 0x80000000", 0,
       { .cmd = FLASH_CMD_WRITE,
+        .connect = CONNECT_SOFT_RESET_AND_HALT,
         .serial = { 0 },
         .filename = "test.bin",
         .addr = 0x80000000,
@@ -142,6 +146,7 @@ static struct Test tests[] = {
     },
     { "--debug --freq=5k --reset write test.bin 0x80000000", 0,
       { .cmd = FLASH_CMD_WRITE,
+        .connect = CONNECT_SOFT_RESET_AND_HALT,
         .serial = { 0 },
         .filename = "test.bin",
         .addr = 0x80000000,
@@ -186,6 +191,7 @@ static struct Test tests[] = {
     },
     { "--debug --reset write test.bin 0x80000000", 0,
       { .cmd = FLASH_CMD_WRITE,
+        .connect = CONNECT_SOFT_RESET_AND_HALT,
         .serial = { 0 },
         .filename = "test.bin",
         .addr = 0x80000000,
@@ -221,6 +227,7 @@ static struct Test tests[] = {
     },
     { "--debug --reset --format=ihex write test.hex", 0,
       { .cmd = FLASH_CMD_WRITE,
+        .connect = CONNECT_SOFT_RESET_AND_HALT,
         .serial = { 0 },
         .filename = "test.hex",
         .addr = 0,
@@ -229,6 +236,14 @@ static struct Test tests[] = {
         .log_level = DEBUG_LOG_LEVEL,
         .freq = 0,
         .format = FLASH_FORMAT_IHEX }
+    },
+    { "--hot-plug --format=ihex write test.hex", 0,
+      { .cmd = FLASH_CMD_WRITE, .connect = CONNECT_HOT_PLUG,
+        .filename = "test.hex", .log_level = STND_LOG_LEVEL, .format = FLASH_FORMAT_IHEX }
+    },
+    { "--connect-under-reset --format=ihex write test.hex", 0,
+      { .cmd = FLASH_CMD_WRITE, .connect = CONNECT_UNDER_RESET,
+        .filename = "test.hex", .log_level = STND_LOG_LEVEL, .format = FLASH_FORMAT_IHEX }
     },
     { "--debug --reset --format=binary write test.hex", -1, FLASH_OPTS_INITIALIZER },
     { "--debug --reset --format=ihex write test.hex 0x80000000", -1, FLASH_OPTS_INITIALIZER },

@@ -90,6 +90,7 @@ int32_t flash_get_opts(struct flash_opts* o, int32_t ac, char** av) {
     // defaults
     memset(o, 0, sizeof(*o));
     o->log_level = STND_LOG_LEVEL;
+    o->connect = CONNECT_SOFT_RESET_AND_HALT;
 
     // options
     int32_t result;
@@ -398,6 +399,10 @@ int32_t flash_get_opts(struct flash_opts* o, int32_t ac, char** av) {
         break;
 
     default: break;
+    }
+
+    if(o->cmd != FLASH_CMD_WRITE && o->connect == CONNECT_SOFT_RESET_AND_HALT) {
+        o->connect = CONNECT_HOT_PLUG;
     }
 
     return (0);

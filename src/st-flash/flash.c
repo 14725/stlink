@@ -89,9 +89,6 @@ int32_t main(int32_t ac, char** av) {
     uint8_t * mem = NULL;
     int32_t getopt_ret;
 
-    o.size = 0;
-    o.connect = CONNECT_NORMAL;
-
     getopt_ret = flash_get_opts(&o, ac - 1, av + 1);
     if(getopt_ret  == -1) {
         printf("invalid command line\n");
@@ -100,10 +97,6 @@ int32_t main(int32_t ac, char** av) {
     } else if(getopt_ret == 1) {
         usage();
         return 0;
-    }
-
-    if(o.cmd == FLASH_CMD_WRITE && o.connect == CONNECT_NORMAL) {
-        o.connect = CONNECT_SOFT_RESET_AND_HALT;
     }
 
     stlink_log_set_level(o.log_level);
