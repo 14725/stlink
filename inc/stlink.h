@@ -240,6 +240,7 @@ enum connect_type {
     CONNECT_HOT_PLUG = 0,    ///< attach without halting or resetting the running target (exception: see stlink_load_device_params())
     CONNECT_NORMAL = 1,      ///< attach and reset the target (RESET_AUTO)
     CONNECT_UNDER_RESET = 2, ///< hold NRST while attaching, then halt the core at the reset vector
+    CONNECT_SOFT_RESET_AND_HALT = 3, ///< attach, then halt at the reset vector using SYSRESETREQ
 };
 
 /** Kind of reset, see stlink_reset() */
@@ -508,9 +509,12 @@ int32_t stlink_target_voltage(stlink_t *sl);
  * @param connect CONNECT_HOT_PLUG: attach to the running target;
  *                CONNECT_NORMAL: attach and reset the target (RESET_AUTO);
  *                CONNECT_UNDER_RESET: hold NRST low while attaching, then halt
- *                the core before its first instruction
+ *                the core before its first instruction;
+ *                CONNECT_SOFT_RESET_AND_HALT: attach and halt at the reset
+ *                vector using SYSRESETREQ, without driving NRST
  * @return        0 on success, -1 if SWD mode could not be entered or the target could
- *                not be identified (see stlink_load_device_params())
+ *                not be identified (see stlink_load_device_params()), or if
+ *                CONNECT_SOFT_RESET_AND_HALT could not halt at reset
  */
 int32_t stlink_target_connect(stlink_t *sl, enum connect_type connect);
 

@@ -148,19 +148,23 @@ int32_t stlink_soft_reset(stlink_t *sl, int32_t halt_on_reset) {
 
     // halt core and enable debugging (if not already done)
     // C_DEBUGEN is required to Halt on reset (DDI0337E, p. 10-6)
-    stlink_write_debug32(sl, STM32_REG_DHCSR,
-                         STM32_REG_DHCSR_DBGKEY | STM32_REG_DHCSR_C_HALT |
-                             STM32_REG_DHCSR_C_DEBUGEN);
+    if(stlink_write_debug32(sl, STM32_REG_DHCSR,
+                            STM32_REG_DHCSR_DBGKEY | STM32_REG_DHCSR_C_HALT |
+                                STM32_REG_DHCSR_C_DEBUGEN) && halt_on_reset) {
+        ELOG("Soft reset failed: could not enable halting debug\n");
+        return -1;
+    }
 
     // enable Halt on reset by set VC_CORERESET and TRCENA (DDI0337E, p. 10-10)
     if(halt_on_reset) {
-        stlink_write_debug32(
-            sl, STM32_REG_CM3_DEMCR,
-            STM32_REG_CM3_DEMCR_TRCENA | STM32_REG_CM3_DEMCR_VC_HARDERR |
-                STM32_REG_CM3_DEMCR_VC_BUSERR | STM32_REG_CM3_DEMCR_VC_CORERESET);
-
-        // clear VCATCH in the DFSR register
-        stlink_write_debug32(sl, STM32_REG_DFSR, STM32_REG_DFSR_VCATCH);
+        if(stlink_write_debug32(
+               sl, STM32_REG_CM3_DEMCR,
+               STM32_REG_CM3_DEMCR_TRCENA | STM32_REG_CM3_DEMCR_VC_HARDERR |
+                   STM32_REG_CM3_DEMCR_VC_BUSERR | STM32_REG_CM3_DEMCR_VC_CORERESET) ||
+           stlink_write_debug32(sl, STM32_REG_DFSR, STM32_REG_DFSR_VCATCH)) {
+            ELOG("Soft reset failed: could not prepare reset vector catch\n");
+            return -1;
+        }
     } else {
         stlink_write_debug32(sl, STM32_REG_CM3_DEMCR,
                              STM32_REG_CM3_DEMCR_TRCENA |
@@ -169,7 +173,10 @@ int32_t stlink_soft_reset(stlink_t *sl, int32_t halt_on_reset) {
     }
 
     // clear S_RESET_ST in the DHCSR register
-    stlink_read_debug32(sl, STM32_REG_DHCSR, &dhcsr);
+    if(stlink_read_debug32(sl, STM32_REG_DHCSR, &dhcsr) && halt_on_reset) {
+        ELOG("Soft reset failed: could not read DHCSR\n");
+        return -1;
+    }
 
     // soft reset (core reset) by SYSRESETREQ (DDI0337E, p. 8-23)
     ret = stlink_write_debug32(sl, STM32_REG_AIRCR,
@@ -185,15 +192,14 @@ int32_t stlink_soft_reset(stlink_t *sl, int32_t halt_on_reset) {
     timeout = time_ms() + 500;
     while (time_ms() < timeout) {
         // DDI0337E, p. 10-4, Debug Halting Control and Status Register
-        dhcsr = STM32_REG_DHCSR_S_RESET_ST;
-        stlink_read_debug32(sl, STM32_REG_DHCSR, &dhcsr);
-        if((dhcsr & STM32_REG_DHCSR_S_RESET_ST) == 0) {
+        if(!stlink_read_debug32(sl, STM32_REG_DHCSR, &dhcsr) &&
+           (dhcsr & STM32_REG_DHCSR_S_RESET_ST) == 0) {
             if(halt_on_reset) {
                 // waiting halt by the SYSRESETREQ exception
                 // DDI0403E, p. C1-699, Debug Fault Status Register
-                dfsr = 0;
-                stlink_read_debug32(sl, STM32_REG_DFSR, &dfsr);
-                if((dfsr & STM32_REG_DFSR_VCATCH) == 0) {
+                if((dhcsr & STM32_REG_DHCSR_S_HALT) == 0 ||
+                   stlink_read_debug32(sl, STM32_REG_DFSR, &dfsr) ||
+                   (dfsr & STM32_REG_DFSR_VCATCH) == 0) {
                     continue;
                 }
             }
@@ -1448,6 +1454,24 @@ int32_t stlink_target_connect(stlink_t *sl, enum connect_type connect) {
 
     if(connect == CONNECT_NORMAL) {
         stlink_reset(sl, RESET_AUTO);
+    } else if(connect == CONNECT_SOFT_RESET_AND_HALT) {
+        stlink_probe_ap(sl);
+
+        uint32_t demcr;
+        if(stlink_read_debug32(sl, STM32_REG_CM3_DEMCR, &demcr)) {
+            ELOG("Could not read DEMCR before reset; try --connect-under-reset with NRST connected\n");
+            return -1;
+        }
+
+        int32_t ret = stlink_reset(sl, RESET_SOFT_AND_HALT);
+        // Restore DEMCR even on failure. Vector catches survive system reset.
+        if(stlink_write_debug32(sl, STM32_REG_CM3_DEMCR, demcr) || ret ||
+           stlink_load_device_params(sl)) {
+            stlink_write_debug32(sl, STM32_REG_DHCSR, STM32_REG_DHCSR_DBGKEY);
+            ELOG("Could not connect with software reset and halt; try --connect-under-reset with NRST connected\n");
+            return -1;
+        }
+        return 0;
     }
 
     return stlink_load_device_params(sl);

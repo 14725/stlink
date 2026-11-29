@@ -485,7 +485,7 @@ stlink_t *stlink_open_remote(int32_t verbose, const char *host, int32_t port,
     sl->freq = freq;
     sl->backend->set_swdclk(sl, freq);
 
-    stlink_target_connect(sl, conn);
+    int32_t ret = stlink_target_connect(sl, conn);
 
     // Bail if a TCP error broke the link during the sequence above; a failed
     // target_connect (link still up) is handled downstream instead.
@@ -495,6 +495,11 @@ stlink_t *stlink_open_remote(int32_t verbose, const char *host, int32_t port,
         free(rl);
         free(sl);
         return (NULL);
+    }
+    if(ret && conn == CONNECT_SOFT_RESET_AND_HALT) {
+        stlink_exit_debug_mode(sl);
+        stlink_close(sl);
+        return NULL;
     }
     return (sl);
 }

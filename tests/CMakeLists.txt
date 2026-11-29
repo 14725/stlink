@@ -22,3 +22,7 @@ target_include_directories(test-flash PRIVATE ${CMAKE_SOURCE_DIR}/src/st-flash)
 add_dependencies(test-flash ${TEST_DEPENDENCY})
 target_link_libraries(test-flash ${TEST_DEPENDENCY} ${SSP_LIB})
 add_test(test-flash ${CMAKE_BINARY_DIR}/bin/test-flash)
+
+add_executable(test-reset reset.c)
+target_link_libraries(test-reset ${TEST_DEPENDENCY} ${SSP_LIB})
+add_test(test-reset ${CMAKE_BINARY_DIR}/bin/test-reset ${CMAKE_SOURCE_DIR}/config/chips)

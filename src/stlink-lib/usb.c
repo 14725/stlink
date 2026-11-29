@@ -1405,7 +1405,11 @@ static stlink_t *stlink_open_usb_at(enum ugly_loglevel verbose, enum connect_typ
     DLOG("JTAG/SWD freq set to %d\n", freq);
     _stlink_usb_set_swdclk(sl, freq);
 
-    stlink_target_connect(sl, connect);
+    if(stlink_target_connect(sl, connect) && connect == CONNECT_SOFT_RESET_AND_HALT) {
+        stlink_exit_debug_mode(sl);
+        stlink_close(sl);
+        return NULL;
+    }
     return (sl);
 
 on_libusb_error:

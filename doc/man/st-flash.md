@@ -27,6 +27,9 @@ The STLink device to use can be specified using the --serial parameter.
 write *FILE* *ADDR*
 :   Write firmware *FILE* to device starting from *ADDR*
 
+    By default, the tool resets the target through SWD and halts the core
+    at the reset vector before programming. This works without an NRST connection.
+
 read *FILE* *ADDR* *SIZE*
 :   Read firmware from device starting from *ADDR* up to *SIZE* bytes to *FILE*
 
@@ -45,7 +48,15 @@ reset
 :   TODO
 
 \--reset
-:   Trigger a reset both before and after flashing
+:   Reset the target after writing
+
+\--connect-under-reset
+:   Hold NRST low while connecting. Use this with NRST connected if running
+    firmware prevents SWD from attaching.
+
+\--hot-plug
+:   Connect without the initial reset. The firmware's MPU settings can remain
+    active and prevent RAM-based flash loaders from running.
 
 \--opt
 :   Enable ignore ending empty bytes optimization

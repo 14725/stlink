@@ -102,6 +102,10 @@ int32_t main(int32_t ac, char** av) {
         return 0;
     }
 
+    if(o.cmd == FLASH_CMD_WRITE && o.connect == CONNECT_NORMAL) {
+        o.connect = CONNECT_SOFT_RESET_AND_HALT;
+    }
+
     stlink_log_set_level(o.log_level);
 
     printf("st-flash %s\n", STLINK_VERSION);
