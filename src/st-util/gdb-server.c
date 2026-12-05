@@ -18,6 +18,8 @@
 #include "memory-map.h"
 #include "semihosting.h"
 
+#include <stlink_backend.h>
+
 
 #define FLASH_BASE 0x08000000
 
@@ -302,39 +304,6 @@ static const char* const target_description =
 "    <reg name=\"lr\" bitsize=\"32\" type=\"int\" regnum=\"14\"/>"
 "    <reg name=\"pc\" bitsize=\"32\" type=\"code_ptr\" regnum=\"15\"/>"
 "    <reg name=\"xpsr\" bitsize=\"32\" type=\"int\" regnum=\"25\"/>"
-"    <reg name=\"s0\" bitsize=\"32\" type=\"float\" regnum=\"32\" group=\"float\"/>"
-"    <reg name=\"s1\" bitsize=\"32\" type=\"float\" regnum=\"33\" group=\"float\"/>"
-"    <reg name=\"s2\" bitsize=\"32\" type=\"float\" regnum=\"34\" group=\"float\"/>"
-"    <reg name=\"s3\" bitsize=\"32\" type=\"float\" regnum=\"35\" group=\"float\"/>"
-"    <reg name=\"s4\" bitsize=\"32\" type=\"float\" regnum=\"36\" group=\"float\"/>"
-"    <reg name=\"s5\" bitsize=\"32\" type=\"float\" regnum=\"37\" group=\"float\"/>"
-"    <reg name=\"s6\" bitsize=\"32\" type=\"float\" regnum=\"38\" group=\"float\"/>"
-"    <reg name=\"s7\" bitsize=\"32\" type=\"float\" regnum=\"39\" group=\"float\"/>"
-"    <reg name=\"s8\" bitsize=\"32\" type=\"float\" regnum=\"40\" group=\"float\"/>"
-"    <reg name=\"s9\" bitsize=\"32\" type=\"float\" regnum=\"41\" group=\"float\"/>"
-"    <reg name=\"s10\" bitsize=\"32\" type=\"float\" regnum=\"42\" group=\"float\"/>"
-"    <reg name=\"s11\" bitsize=\"32\" type=\"float\" regnum=\"43\" group=\"float\"/>"
-"    <reg name=\"s12\" bitsize=\"32\" type=\"float\" regnum=\"44\" group=\"float\"/>"
-"    <reg name=\"s13\" bitsize=\"32\" type=\"float\" regnum=\"45\" group=\"float\"/>"
-"    <reg name=\"s14\" bitsize=\"32\" type=\"float\" regnum=\"46\" group=\"float\"/>"
-"    <reg name=\"s15\" bitsize=\"32\" type=\"float\" regnum=\"47\" group=\"float\"/>"
-"    <reg name=\"s16\" bitsize=\"32\" type=\"float\" regnum=\"48\" group=\"float\"/>"
-"    <reg name=\"s17\" bitsize=\"32\" type=\"float\" regnum=\"49\" group=\"float\"/>"
-"    <reg name=\"s18\" bitsize=\"32\" type=\"float\" regnum=\"50\" group=\"float\"/>"
-"    <reg name=\"s19\" bitsize=\"32\" type=\"float\" regnum=\"51\" group=\"float\"/>"
-"    <reg name=\"s20\" bitsize=\"32\" type=\"float\" regnum=\"52\" group=\"float\"/>"
-"    <reg name=\"s21\" bitsize=\"32\" type=\"float\" regnum=\"53\" group=\"float\"/>"
-"    <reg name=\"s22\" bitsize=\"32\" type=\"float\" regnum=\"54\" group=\"float\"/>"
-"    <reg name=\"s23\" bitsize=\"32\" type=\"float\" regnum=\"55\" group=\"float\"/>"
-"    <reg name=\"s24\" bitsize=\"32\" type=\"float\" regnum=\"56\" group=\"float\"/>"
-"    <reg name=\"s25\" bitsize=\"32\" type=\"float\" regnum=\"57\" group=\"float\"/>"
-"    <reg name=\"s26\" bitsize=\"32\" type=\"float\" regnum=\"58\" group=\"float\"/>"
-"    <reg name=\"s27\" bitsize=\"32\" type=\"float\" regnum=\"59\" group=\"float\"/>"
-"    <reg name=\"s28\" bitsize=\"32\" type=\"float\" regnum=\"60\" group=\"float\"/>"
-"    <reg name=\"s29\" bitsize=\"32\" type=\"float\" regnum=\"61\" group=\"float\"/>"
-"    <reg name=\"s30\" bitsize=\"32\" type=\"float\" regnum=\"62\" group=\"float\"/>"
-"    <reg name=\"s31\" bitsize=\"32\" type=\"float\" regnum=\"63\" group=\"float\"/>"
-"    <reg name=\"fpscr\" bitsize=\"32\" type=\"int\" regnum=\"64\" group=\"float\"/>"
 "  </feature>"
 "  <feature name=\"org.gnu.gdb.arm.m-system\">"
 "    <reg name=\"msp\" bitsize=\"32\" type=\"data_ptr\" regnum=\"26\" group=\"general\"/>"
@@ -343,8 +312,28 @@ static const char* const target_description =
 "    <reg name=\"faultmask\" bitsize=\"8\" type=\"int\" regnum=\"29\" group=\"general\"/>"
 "    <reg name=\"basepri\" bitsize=\"8\" type=\"int\" regnum=\"30\" group=\"general\"/>"
 "    <reg name=\"primask\" bitsize=\"8\" type=\"int\" regnum=\"31\" group=\"general\"/>"
-"  </feature>"
-"</target>";
+"  </feature>";
+
+static const char* const target_vfp_description =
+"  <feature name=\"org.gnu.gdb.arm.vfp\">"
+"    <reg name=\"d0\" bitsize=\"64\" type=\"ieee_double\" regnum=\"32\"/>"
+"    <reg name=\"d1\" bitsize=\"64\" type=\"ieee_double\" regnum=\"33\"/>"
+"    <reg name=\"d2\" bitsize=\"64\" type=\"ieee_double\" regnum=\"34\"/>"
+"    <reg name=\"d3\" bitsize=\"64\" type=\"ieee_double\" regnum=\"35\"/>"
+"    <reg name=\"d4\" bitsize=\"64\" type=\"ieee_double\" regnum=\"36\"/>"
+"    <reg name=\"d5\" bitsize=\"64\" type=\"ieee_double\" regnum=\"37\"/>"
+"    <reg name=\"d6\" bitsize=\"64\" type=\"ieee_double\" regnum=\"38\"/>"
+"    <reg name=\"d7\" bitsize=\"64\" type=\"ieee_double\" regnum=\"39\"/>"
+"    <reg name=\"d8\" bitsize=\"64\" type=\"ieee_double\" regnum=\"40\"/>"
+"    <reg name=\"d9\" bitsize=\"64\" type=\"ieee_double\" regnum=\"41\"/>"
+"    <reg name=\"d10\" bitsize=\"64\" type=\"ieee_double\" regnum=\"42\"/>"
+"    <reg name=\"d11\" bitsize=\"64\" type=\"ieee_double\" regnum=\"43\"/>"
+"    <reg name=\"d12\" bitsize=\"64\" type=\"ieee_double\" regnum=\"44\"/>"
+"    <reg name=\"d13\" bitsize=\"64\" type=\"ieee_double\" regnum=\"45\"/>"
+"    <reg name=\"d14\" bitsize=\"64\" type=\"ieee_double\" regnum=\"46\"/>"
+"    <reg name=\"d15\" bitsize=\"64\" type=\"ieee_double\" regnum=\"47\"/>"
+"    <reg name=\"fpscr\" bitsize=\"32\" type=\"int\" regnum=\"48\"/>"
+"  </feature>";
 
 char* make_memory_map(stlink_t *sl) {
     // this will be freed in serve()
@@ -888,6 +877,88 @@ static uint32_t unhexify(const char *in, char *out, uint32_t out_count) {
     return (i);
 }
 
+enum {
+    GDB_XPSR = 25,
+    GDB_MSP = 26,
+    GDB_PSP = 27,
+    GDB_CONTROL = 28,
+    GDB_FAULTMASK = 29,
+    GDB_BASEPRI = 30,
+    GDB_PRIMASK = 31,
+    GDB_D0 = 32,
+    GDB_FPSCR = 48,
+    STLINK_FPSCR = 0x40,
+};
+
+static uint32_t gdb_register_size(uint32_t id, bool has_vfp) {
+    if(id < 16 || (id >= GDB_XPSR && id <= GDB_PSP)) { return 4; }
+    if(id >= GDB_CONTROL && id <= GDB_PRIMASK) { return 1; }
+    if(has_vfp && id >= GDB_D0 && id < GDB_FPSCR) { return 8; }
+    return has_vfp && id == GDB_FPSCR ? 4 : 0;
+}
+
+static void gdb_register_words(const struct stlink_reg *regs, uint32_t id, uint32_t words[2]) {
+    switch (id) {
+    case GDB_XPSR: words[0] = regs->xpsr; break;
+    case GDB_MSP: words[0] = regs->main_sp; break;
+    case GDB_PSP: words[0] = regs->process_sp; break;
+    case GDB_CONTROL: words[0] = regs->control; break;
+    case GDB_FAULTMASK: words[0] = regs->faultmask; break;
+    case GDB_BASEPRI: words[0] = regs->basepri; break;
+    case GDB_PRIMASK: words[0] = regs->primask; break;
+    case GDB_FPSCR: words[0] = regs->fpscr; break;
+    default:
+        if(id < 16) {
+            words[0] = regs->r[id];
+        } else {
+            uint32_t index = 2 * (id - GDB_D0);
+            words[0] = regs->s[index];
+            words[1] = regs->s[index + 1];
+        }
+        break;
+    }
+}
+
+static int32_t gdb_read_register(stlink_t *sl, uint32_t id, struct stlink_reg *regs) {
+    if(id < 16) { return stlink_read_reg(sl, id, regs); }
+    if(id <= GDB_PSP) { return stlink_read_reg(sl, 16 + id - GDB_XPSR, regs); }
+    if(!sl->backend->read_unsupported_reg) { return -1; }
+    if(id <= GDB_PRIMASK) { return stlink_read_unsupported_reg(sl, id, regs); }
+    if(id == GDB_FPSCR) { return stlink_read_unsupported_reg(sl, STLINK_FPSCR, regs); }
+
+    uint32_t index = 0x20 + 2 * (id - GDB_D0);
+    if(stlink_read_unsupported_reg(sl, index, regs)) { return -1; }
+    return stlink_read_unsupported_reg(sl, index + 1, regs);
+}
+
+static int32_t gdb_write_register(stlink_t *sl, uint32_t id, const char *value, uint32_t size) {
+    unsigned char bytes[8] = {0};
+    if(unhexify(value, (char *)bytes, size) != size) { return -1; }
+
+    uint32_t word = read_uint32(bytes, 0);
+    if(id < 16) { return stlink_write_reg(sl, word, id); }
+    if(id <= GDB_PSP) { return stlink_write_reg(sl, word, 16 + id - GDB_XPSR); }
+    if(!sl->backend->write_unsupported_reg) { return -1; }
+
+    struct stlink_reg regs;
+    if(id <= GDB_PRIMASK) { return stlink_write_unsupported_reg(sl, word, id, &regs); }
+    if(id == GDB_FPSCR) { return stlink_write_unsupported_reg(sl, word, STLINK_FPSCR, &regs); }
+
+    uint32_t index = 0x20 + 2 * (id - GDB_D0);
+    if(stlink_write_unsupported_reg(sl, word, index, &regs)) { return -1; }
+    return stlink_write_unsupported_reg(sl, read_uint32(bytes, 4), index + 1, &regs);
+}
+
+static void gdb_encode_register(char *out, const struct stlink_reg *regs, uint32_t id, uint32_t size) {
+    uint32_t words[2] = {0};
+    gdb_register_words(regs, id, words);
+    for(uint32_t i = 0; i < size; ++i) {
+        uint32_t byte = (words[i / 4] >> (8 * (i % 4))) & 0xff;
+        out[2 * i] = hex[byte >> 4];
+        out[2 * i + 1] = hex[byte & 0xf];
+    }
+}
+
 int32_t serve(stlink_t *sl, st_state_t *st) {
     SOCKET sock = socket(AF_INET, SOCK_STREAM, 0);
 
@@ -946,6 +1017,15 @@ int32_t serve(stlink_t *sl, st_state_t *st) {
 
     st->current_memory_map = make_memory_map(sl);
 
+    // MVFR0 is readable even when firmware has not enabled the coprocessor.
+    uint32_t mvfr0;
+    const bool has_vfp = sl->backend->read_unsupported_reg &&
+        !stlink_read_debug32(sl, 0xe000ef40, &mvfr0) &&
+        ((mvfr0 >> 4) & 0xf) == 2;
+    char target_xml[4096];
+    snprintf(target_xml, sizeof(target_xml), "%s%s</target>", target_description,
+             has_vfp ? target_vfp_description : "");
+
     ILOG("GDB connected.\n");
 
     /*
@@ -1000,7 +1080,7 @@ int32_t serve(stlink_t *sl, st_state_t *st) {
             } else if(!strcmp(queryName, "Xfer")) {
                 char *type, *op, *__s_addr, *s_length;
                 char *tok = params;
-                char *annex __attribute__((unused));
+                char *annex;
 
                 type     = strsep(&tok, ":");
                 op       = strsep(&tok, ":");
@@ -1019,8 +1099,8 @@ int32_t serve(stlink_t *sl, st_state_t *st) {
                     data = NULL;
                 } else if(!strcmp(type, "memory-map")) {
                     data = st->current_memory_map;
-                } else if(!strcmp(type, "features")) {
-                    data = target_description;
+                } else if(!strcmp(type, "features") && !strcmp(annex, "target.xml")) {
+                    data = target_xml;
                 } else {
                     data = NULL;
                 }
@@ -1343,122 +1423,81 @@ int32_t serve(stlink_t *sl, st_state_t *st) {
 
             break;
 
-        case 'g':
-            ret = stlink_read_all_regs(sl, &regp);
-
-            if(ret) { DLOG("g packet: read_all_regs failed\n"); }
-
-            reply = calloc(1, 8 * 16 + 1);
-
-            for(int32_t i = 0; i < 16; i++) {
-                snprintf(&reply[i * 8], 9, "%08x", (uint32_t) htonl(regp.r[i]));
+        case 'g': {
+            if(stlink_read_all_regs(sl, &regp)) {
+                reply = strdup("E00");
+                break;
             }
 
+            // The XML order is also the bulk packet order. Register-number gaps use no bytes.
+            char data[2 * (19 * 4 + 4 + 16 * 8 + 4) + 1];
+            char *out = data;
+            for(uint32_t id = 0; id <= GDB_FPSCR; ++id) {
+                uint32_t size = gdb_register_size(id, has_vfp);
+                if(!size) { continue; }
+
+                if(id >= GDB_CONTROL && gdb_read_register(sl, id, &regp)) {
+                    memset(out, 'x', 2 * size);
+                } else {
+                    gdb_encode_register(out, &regp, id, size);
+                }
+                out += 2 * size;
+            }
+            *out = '\0';
+            reply = strdup(data);
             break;
+        }
 
         case 'p': {
-            uint32_t id = (uint32_t) strtoul(&packet[1], NULL, 16);
-            uint32_t myreg = 0xDEADDEAD;
-
-            if(id < 16) {
-                ret = stlink_read_reg(sl, id, &regp);
-                myreg = htonl(regp.r[id]);
-            } else if(id == 0x19) {
-                ret = stlink_read_reg(sl, 16, &regp);
-                myreg = htonl(regp.xpsr);
-            } else if(id == 0x1A) {
-                ret = stlink_read_reg(sl, 17, &regp);
-                myreg = htonl(regp.main_sp);
-            } else if(id == 0x1B) {
-                ret = stlink_read_reg(sl, 18, &regp);
-                myreg = htonl(regp.process_sp);
-            } else if(id == 0x1C) {
-                ret = stlink_read_unsupported_reg(sl, id, &regp);
-                myreg = htonl(regp.control);
-            } else if(id == 0x1D) {
-                ret = stlink_read_unsupported_reg(sl, id, &regp);
-                myreg = htonl(regp.faultmask);
-            } else if(id == 0x1E) {
-                ret = stlink_read_unsupported_reg(sl, id, &regp);
-                myreg = htonl(regp.basepri);
-            } else if(id == 0x1F) {
-                ret = stlink_read_unsupported_reg(sl, id, &regp);
-                myreg = htonl(regp.primask);
-            } else if(id >= 0x20 && id < 0x40) {
-                ret = stlink_read_unsupported_reg(sl, id, &regp);
-                myreg = htonl(regp.s[id - 0x20]);
-            } else if(id == 0x40) {
-                ret = stlink_read_unsupported_reg(sl, id, &regp);
-                myreg = htonl(regp.fpscr);
-            } else {
-                ret = 1;
+            uint32_t id = (uint32_t) strtoul(packet + 1, NULL, 16);
+            uint32_t size = gdb_register_size(id, has_vfp);
+            if(!size || gdb_read_register(sl, id, &regp)) {
                 reply = strdup("E00");
+            } else {
+                char data[17] = {0};
+                gdb_encode_register(data, &regp, id, size);
+                reply = strdup(data);
             }
-
-            if(ret) { DLOG("p packet: could not read register with id %u\n", id); }
-
-            if(reply == NULL) {
-                // if reply is set to "E00", skip
-                reply = calloc(1, 8 + 1);
-                snprintf(reply, 9, "%08x", myreg);
-            }
-
             break;
         }
 
         case 'P': {
-            char* s_reg = &packet[1];
-            char* s_value = strstr(&packet[1], "=") + 1;
-
-            uint32_t reg   = (uint32_t) strtoul(s_reg,   NULL, 16);
-            uint32_t value = (uint32_t) strtoul(s_value, NULL, 16);
-
-
-            if(reg < 16) {
-                ret = stlink_write_reg(sl, ntohl(value), reg);
-            } else if(reg == 0x19) {
-                ret = stlink_write_reg(sl, ntohl(value), 16);
-            } else if(reg == 0x1A) {
-                ret = stlink_write_reg(sl, ntohl(value), 17);
-            } else if(reg == 0x1B) {
-                ret = stlink_write_reg(sl, ntohl(value), 18);
-            } else if(reg == 0x1C) {
-                ret = stlink_write_unsupported_reg(sl, ntohl(value), reg, &regp);
-            } else if(reg == 0x1D) {
-                ret = stlink_write_unsupported_reg(sl, ntohl(value), reg, &regp);
-            } else if(reg == 0x1E) {
-                ret = stlink_write_unsupported_reg(sl, ntohl(value), reg, &regp);
-            } else if(reg == 0x1F) {
-                ret = stlink_write_unsupported_reg(sl, ntohl(value), reg, &regp);
-            } else if(reg >= 0x20 && reg < 0x40) {
-                ret = stlink_write_unsupported_reg(sl, ntohl(value), reg, &regp);
-            } else if(reg == 0x40) {
-                ret = stlink_write_unsupported_reg(sl, ntohl(value), reg, &regp);
-            } else {
-                ret = 1;
+            char *value;
+            uint32_t id = (uint32_t) strtoul(packet + 1, &value, 16);
+            uint32_t size = gdb_register_size(id, has_vfp);
+            if(!size || *value != '=' || strlen(value + 1) != 2 * size ||
+               strspn(value + 1, "0123456789abcdefABCDEF") != 2 * size ||
+               gdb_write_register(sl, id, value + 1, size)) {
                 reply = strdup("E00");
+            } else {
+                reply = strdup("OK");
             }
-
-            if(ret) { DLOG("P packet: stlink_write_unsupported_reg failed with reg %u\n", reg); }
-
-            if(reply == NULL) { reply = strdup("OK"); /* Note: NULL may not be zero */ }
-
             break;
         }
 
-        case 'G':
-
-            for(int32_t i = 0; i < 16; i++) {
-                char str[9] = {0};
-                memcpy(str, &packet[1 + i * 8], 8);
-                uint32_t reg = (uint32_t) strtoul(str, NULL, 16);
-                ret = stlink_write_reg(sl, ntohl(reg), i);
-
-                if(ret) { DLOG("G packet: stlink_write_reg failed"); }
+        case 'G': {
+            const char *value = packet + 1;
+            size_t expected = 0;
+            for(uint32_t id = 0; id <= GDB_FPSCR; ++id) {
+                expected += 2 * gdb_register_size(id, has_vfp);
+            }
+            if(strlen(value) != expected ||
+               strspn(value, "0123456789abcdefABCDEF") != expected) {
+                reply = strdup("E00");
+                break;
             }
 
-            reply = strdup("OK");
+            ret = 0;
+            for(uint32_t id = 0; id <= GDB_FPSCR; ++id) {
+                uint32_t size = gdb_register_size(id, has_vfp);
+                if(!size) { continue; }
+                ret = gdb_write_register(sl, id, value, size);
+                if(ret) { break; }
+                value += 2 * size;
+            }
+            reply = strdup(ret ? "E00" : "OK");
             break;
+        }
 
         case 'm': {
             char* s_start = &packet[1];
